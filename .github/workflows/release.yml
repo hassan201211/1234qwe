@@ -21,25 +21,35 @@ jobs:
           git submodule sync --recursive
           git submodule update --init --recursive --force
 
-      - name: Remove Feather Launch Logo
+      - name: Configure Room Launch & Name
         run: |
           find Feather -maxdepth 4 -name "Info.plist" -print0 | while IFS= read -r -d '' plist; do
-            echo "Updating $plist"
             /usr/libexec/PlistBuddy -c "Delete :UILaunchScreen" "$plist" 2>/dev/null || true
             /usr/libexec/PlistBuddy -c "Add :UILaunchScreen dict" "$plist"
             /usr/libexec/PlistBuddy -c "Delete :UILaunchStoryboardName" "$plist" 2>/dev/null || true
             /usr/libexec/PlistBuddy -c "Delete :UIUserInterfaceStyle" "$plist" 2>/dev/null || true
             /usr/libexec/PlistBuddy -c "Add :UIUserInterfaceStyle string Dark" "$plist"
+            /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName Room" "$plist" 2>/dev/null || /usr/libexec/PlistBuddy -c "Add :CFBundleDisplayName string Room" "$plist"
           done
 
-      - name: Compile Feather
+      - name: Compile Room
         run: |
           mkdir -p Zsign
           echo "MIT License" > Zsign/LICENSE_LC
           agvtool new-version -all $(git rev-parse HEAD)
           xcodebuild -resolvePackageDependencies -workspace Feather.xcworkspace -scheme Feather
           make
-          mkdir upload
+          APP_DIR=$(find _build/Payload -maxdepth 1 -name "*.app" | head -n 1)
+          if [ -n "$APP_DIR" ]; then
+            /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName Room" "$APP_DIR/Info.plist" 2>/dev/null || /usr/libexec/PlistBuddy -c "Add :CFBundleDisplayName string Room" "$APP_DIR/Info.plist"
+            if [ -f "Feather/intro.mp4" ]; then
+              cp "Feather/intro.mp4" "$APP_DIR/intro.mp4"
+            fi
+            mkdir -p packages
+            rm -f packages/*.ipa
+            (cd _build && zip -qr ../packages/Room.ipa Payload)
+          fi
+          mkdir -p upload
           mv packages/* upload/
 
       - name: Extract Version
@@ -51,7 +61,7 @@ jobs:
       - name: Create Release
         uses: softprops/action-gh-release@v2
         with:
-          name: Feather v${{ env.VERSION }}
+          name: Room v${{ env.VERSION }}
           tag_name: v${{ env.VERSION }}
           files: |
             upload/*
