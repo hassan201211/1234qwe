@@ -21,8 +21,19 @@ jobs:
           git submodule sync --recursive
           git submodule update --init --recursive --force
 
+      - name: Remove Feather Launch Logo
+        run: |
+          find Feather -maxdepth 4 -name "Info.plist" -print0 | while IFS= read -r -d '' plist; do
+            echo "Updating $plist"
+            /usr/libexec/PlistBuddy -c "Delete :UILaunchScreen" "$plist" 2>/dev/null || true
+            /usr/libexec/PlistBuddy -c "Add :UILaunchScreen dict" "$plist"
+            /usr/libexec/PlistBuddy -c "Delete :UILaunchStoryboardName" "$plist" 2>/dev/null || true
+            /usr/libexec/PlistBuddy -c "Delete :UIUserInterfaceStyle" "$plist" 2>/dev/null || true
+            /usr/libexec/PlistBuddy -c "Add :UIUserInterfaceStyle string Dark" "$plist"
+          done
+
       - name: Compile Feather
-        run: | 
+        run: |
           mkdir -p Zsign
           echo "MIT License" > Zsign/LICENSE_LC
           agvtool new-version -all $(git rev-parse HEAD)
